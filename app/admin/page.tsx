@@ -127,6 +127,19 @@ export default function AdminDashboard() {
     return phone;
   };
 
+  const getWhatsAppUrl = (phone?: string | null) => {
+    if (!phone || phone.startsWith("ext_") || phone.startsWith("insta_") || phone.startsWith("sin_tel_")) {
+      return null;
+    }
+    const clean = phone.replace(/\D/g, "");
+    if (!clean || clean.length < 9) return null;
+    // Si son 9 dígitos españoles (móviles 6xx o 7xx), prefijar con 34
+    if (clean.length === 9 && (clean.startsWith("6") || clean.startsWith("7"))) {
+      return `https://wa.me/34${clean}`;
+    }
+    return `https://wa.me/${clean}`;
+  };
+
   // Reviews state
   const [adminReviews, setAdminReviews] = useState<any[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
@@ -218,11 +231,12 @@ export default function AdminDashboard() {
       return;
     }
 
-    const rawPhone = assignModal.clientPhone.trim();
+    let rawPhone = assignModal.clientPhone.trim().replace(/\s+/g, "");
+    if (rawPhone.startsWith("+34")) rawPhone = rawPhone.slice(3);
     if (rawPhone) {
       const phoneRegex = /^[67]\d{8}$/;
       if (!phoneRegex.test(rawPhone)) {
-        setAssignModal(prev => ({ ...prev, loading: false, error: "Teléfono inválido (9 dígitos, empezando por 6 o 7), o déjalo vacío si es de Instagram." }));
+        setAssignModal(prev => ({ ...prev, loading: false, error: "Teléfono inválido (9 dígitos, empezando por 6 o 7), o déjalo vacío si no tiene." }));
         return;
       }
     }
@@ -732,13 +746,14 @@ export default function AdminDashboard() {
       return;
     }
 
-    const rawRecPhone = recPhone.trim();
+    let rawRecPhone = recPhone.trim().replace(/\s+/g, "");
+    if (rawRecPhone.startsWith("+34")) rawRecPhone = rawRecPhone.slice(3);
     if (rawRecPhone) {
       const phoneRegex = /^[67]\d{8}$/;
       if (!phoneRegex.test(rawRecPhone)) {
         openConfirm(
           "Teléfono Inválido", 
-          "Por favor, introduce un número de móvil válido en España (9 dígitos, empezando por 6 o 7), o déjalo vacío si es de Instagram.",
+          "Por favor, introduce un número de móvil válido en España (9 dígitos, empezando por 6 o 7), o déjalo vacío si no tiene.",
           () => closeConfirm()
         );
         setRecLoading(false);
@@ -1243,6 +1258,7 @@ export default function AdminDashboard() {
                         const appt = entry.appt;
                         const isNoShow = appt.status === "no-show";
                         const isBlocked = appt.status === "blocked";
+                        const waUrl = getWhatsAppUrl(appt.clients?.phone);
 
                         return (
                           <motion.article
@@ -1307,6 +1323,19 @@ export default function AdminDashboard() {
                                   <p className={`text-xs font-mono mt-0.5 ${isNoShow ? "text-neutral-700" : "text-neutral-400"}`}>
                                     📱 {formatClientPhone(appt.clients?.phone)}
                                   </p>
+                                  {waUrl && (
+                                    <a
+                                      href={waUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 mt-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 hover:text-emerald-300 border border-emerald-500/30 text-xs font-mono font-medium transition-all w-fit shadow-sm shadow-emerald-950/40"
+                                      title="Abrir chat de WhatsApp"
+                                    >
+                                      <span className="text-sm">💬</span>
+                                      <span>Ir al chat</span>
+                                    </a>
+                                  )}
                                 </div>
 
                                 {/* ACCIONES */}
@@ -1315,6 +1344,20 @@ export default function AdminDashboard() {
                                     {isNoShow ? (
                                       /* Deshacer falta */
                                       <div className="flex flex-row sm:flex-row gap-2">
+                                        {waUrl && (
+                                          <motion.a
+                                            whileTap={{ scale: 0.9 }}
+                                            href={waUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="flex flex-col items-center justify-center px-2 py-2 rounded-xl bg-emerald-950/30 text-emerald-400 hover:bg-emerald-900/40 border border-emerald-800/30 transition-all min-w-[50px]"
+                                            title="Abrir chat de WhatsApp"
+                                          >
+                                            <span className="text-base">💬</span>
+                                            <span className="text-[7px] uppercase tracking-wider font-mono mt-0.5">Chat</span>
+                                          </motion.a>
+                                        )}
                                         <motion.button
                                           whileTap={{ scale: 0.9 }}
                                           onClick={(e) => { e.stopPropagation(); handleUndoNoShow(appt.id); }}
@@ -1337,6 +1380,20 @@ export default function AdminDashboard() {
                                     ) : (
                                       /* Acciones para cita normal */
                                       <div className="flex flex-row sm:flex-row gap-2">
+                                        {waUrl && (
+                                          <motion.a
+                                            whileTap={{ scale: 0.9 }}
+                                            href={waUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="flex flex-col items-center justify-center px-2 py-2 rounded-xl bg-emerald-950/30 text-emerald-400 hover:bg-emerald-900/40 border border-emerald-800/30 transition-all min-w-[50px]"
+                                            title="Abrir chat de WhatsApp"
+                                          >
+                                            <span className="text-base">💬</span>
+                                            <span className="text-[7px] uppercase tracking-wider font-mono mt-0.5">Chat</span>
+                                          </motion.a>
+                                        )}
                                         <motion.button
                                           whileTap={{ scale: 0.9 }}
                                           onClick={(e) => { e.stopPropagation(); handleDeleteAppointment(appt); }}
@@ -1657,6 +1714,18 @@ export default function AdminDashboard() {
                                 <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                                   {!isClientSelectMode && (
                                     <>
+                                      {getWhatsAppUrl(c.phone) && (
+                                        <a
+                                          href={getWhatsAppUrl(c.phone)!}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-[10px] font-mono uppercase px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 transition-colors flex items-center gap-1"
+                                          title="Abrir chat de WhatsApp"
+                                        >
+                                          <span>💬</span>
+                                          <span className="hidden sm:inline">WhatsApp</span>
+                                        </a>
+                                      )}
                                       <button
                                         type="button"
                                         onClick={() => fetchClientAppointments(c)}
@@ -1708,6 +1777,18 @@ export default function AdminDashboard() {
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap">
+                          {getWhatsAppUrl(selectedClientForMgmt.phone) && (
+                            <a
+                              href={getWhatsAppUrl(selectedClientForMgmt.phone)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] font-mono uppercase px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition-colors flex items-center gap-1.5"
+                              title="Abrir chat de WhatsApp"
+                            >
+                              <span>💬</span>
+                              <span>Ir al chat</span>
+                            </a>
+                          )}
                           <span className="text-[10px] font-mono uppercase px-2.5 py-1.5 rounded-full bg-white/10 text-neutral-300 border border-white/10 w-fit">
                             {clientApptsList.length} {clientApptsList.length === 1 ? "cita total" : "citas totales"}
                           </span>
@@ -2317,7 +2398,7 @@ export default function AdminDashboard() {
 
                   <div>
                     <label className="block text-[10px] uppercase font-mono text-neutral-400 mb-1">
-                      Teléfono Móvil <span className="text-neutral-500 lowercase">(opcional - cliente externo)</span>
+                      Teléfono Móvil <span className="text-emerald-400 lowercase">(recomendado - activa WhatsApp)</span>
                     </label>
                     <input
                       type="tel"
@@ -2325,7 +2406,7 @@ export default function AdminDashboard() {
                       onChange={e => setRecPhone(e.target.value)}
                       onFocus={() => setShowRecSuggestions(false)}
                       className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white placeholder:text-neutral-600 focus:outline-none focus:border-white font-mono"
-                      placeholder="Ej. 600123456 (o vacío si es externo)"
+                      placeholder="Ej. 600123456 (o vacío si no tiene móvil)"
                     />
                   </div>
                 </div>
@@ -2486,7 +2567,7 @@ export default function AdminDashboard() {
 
                   <div>
                     <label className="block text-[10px] uppercase font-mono text-neutral-400 mb-1">
-                      Teléfono Móvil <span className="text-neutral-500 lowercase">(opcional - cliente externo)</span>
+                      Teléfono Móvil <span className="text-emerald-400 lowercase">(recomendado - activa WhatsApp)</span>
                     </label>
                     <input
                       type="tel"
@@ -2494,7 +2575,7 @@ export default function AdminDashboard() {
                       onChange={e => setAssignModal(prev => ({ ...prev, clientPhone: e.target.value }))}
                       onFocus={() => setShowAssignSuggestions(false)}
                       className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white placeholder:text-neutral-600 focus:outline-none focus:border-white font-mono"
-                      placeholder="Ej. 600123456 (o vacío si es externo)"
+                      placeholder="Ej. 600123456 (o vacío si no tiene móvil)"
                     />
                   </div>
                 </div>
