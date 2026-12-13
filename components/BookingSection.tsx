@@ -52,7 +52,22 @@ export default function BookingSection() {
   const currentYear = new Date().getFullYear();
   const currentMonthNum = new Date().getMonth();
 
+  // Meses disponibles: desde el mes actual hasta diciembre del año que viene
+  const monthOptions: { year: number; month: number; label: string; value: string }[] = [];
+  for (let y = currentYear; y <= currentYear + 1; y++) {
+    const startM = y === currentYear ? currentMonthNum : 0;
+    for (let m = startM; m < 12; m++) {
+      monthOptions.push({
+        year: y,
+        month: m,
+        label: `${MONTHS[m]} ${y}`,
+        value: `${y}-${m}`,
+      });
+    }
+  }
+
   const [selectedService, setSelectedService] = useState(SERVICES[0]);
+  const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedMonth, setSelectedMonth] = useState(currentMonthNum);
   const [selectedDateStr, setSelectedDateStr] = useState<string>(getLocalToday());
   const [selectedHour, setSelectedHour] = useState("");
@@ -96,10 +111,10 @@ export default function BookingSection() {
     const fetchMonthData = async () => {
       setIsLoadingHours(true);
       try {
-        const startOfMonth = new Date(currentYear, selectedMonth, 1);
-        const endOfMonth = new Date(currentYear, selectedMonth + 1, 0, 23, 59, 59, 999);
-        const monthStart = `${currentYear}-${String(selectedMonth + 1).padStart(2, "0")}-01`;
-        const monthEnd = `${currentYear}-${String(selectedMonth + 1).padStart(2, "0")}-${String(new Date(currentYear, selectedMonth + 1, 0).getDate()).padStart(2, "0")}`;
+        const startOfMonth = new Date(selectedYear, selectedMonth, 1);
+        const endOfMonth = new Date(selectedYear, selectedMonth + 1, 0, 23, 59, 59, 999);
+        const monthStart = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}-01`;
+        const monthEnd = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}-${String(new Date(selectedYear, selectedMonth + 1, 0).getDate()).padStart(2, "0")}`;
 
         // Slots disponibles del mes
         const { data: slotsData, error: slotsError } = await supabase
@@ -155,7 +170,7 @@ export default function BookingSection() {
     };
 
     fetchMonthData();
-  }, [selectedMonth, currentYear]);
+  }, [selectedMonth, selectedYear]);
 
   const occupiedHours = selectedDateStr ? (monthOccupied[selectedDateStr] || []) : [];
   const availableSlots = selectedDateStr ? (monthSlots[selectedDateStr] || []) : [];
@@ -312,8 +327,8 @@ export default function BookingSection() {
   };
 
   // Helper de calendario
-  const daysInMonth = new Date(currentYear, selectedMonth + 1, 0).getDate();
-  const firstDayIndex = new Date(currentYear, selectedMonth, 1).getDay();
+  const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+  const firstDayIndex = new Date(selectedYear, selectedMonth, 1).getDay();
   const startOffset = firstDayIndex === 0 ? 6 : firstDayIndex - 1; // 0 = Domingo, ajustar a Lunes
 
   const blanks = Array.from({ length: startOffset });
@@ -322,7 +337,12 @@ export default function BookingSection() {
   const getDisplayDate = () => {
     if (!selectedDateStr) return "Día no seleccionado";
     const d = new Date(`${selectedDateStr}T12:00:00`);
-    return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+    const includeYear = d.getFullYear() !== currentYear;
+    return d.toLocaleDateString('es-ES', {
+      day: 'numeric',
+      month: 'long',
+      ...(includeYear ? { year: 'numeric' } : {}),
+    });
   };
 
   return (
@@ -394,17 +414,19 @@ export default function BookingSection() {
                 </span>
                 <div className="relative">
                   <select
-                    value={selectedMonth}
+                    value={`${selectedYear}-${selectedMonth}`}
                     onChange={(e) => {
-                      setSelectedMonth(Number(e.target.value));
+                      const [y, m] = e.target.value.split("-").map(Number);
+                      setSelectedYear(y);
+                      setSelectedMonth(m);
                       setSelectedDateStr(""); // Reset día al cambiar de mes
                       setSelectedHour("");
                     }}
                     className="bg-surface-elevated border border-border-subtle text-white rounded pl-3 pr-7 py-1.5 text-xs font-mono focus:outline-none focus:border-white transition-colors cursor-pointer appearance-none"
                   >
-                    {MONTHS.map((m, i) => (
-                      <option key={i} value={i} disabled={i < currentMonthNum}>
-                        {m} {currentYear}
+                    {monthOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
                       </option>
                     ))}
                   </select>
@@ -433,7 +455,7 @@ export default function BookingSection() {
                 {days.map((day) => {
                   const dStr = String(day).padStart(2, "0");
                   const mStr = String(selectedMonth + 1).padStart(2, "0");
-                  const fullDate = `${currentYear}-${mStr}-${dStr}`;
+                  const fullDate = `${selectedYear}-${mStr}-${dStr}`;
                   const isSelected = selectedDateStr === fullDate;
                   const isPast = fullDate < getLocalToday();
 
